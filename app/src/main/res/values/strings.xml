@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">LinkDrop</string>
+    <string name="share_action_label">Baixar no LinkDrop</string>
+</resources>
