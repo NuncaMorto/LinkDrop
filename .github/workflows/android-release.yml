@@ -45,25 +45,66 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             python3 - <<'PY'
-          import base64, os, re, sys
+          import base64, os, re, subprocess, sys
+
+          def clean_secret(val: str) -> str:
+              return val.replace("\ufeff", "").replace("\x00", "").strip()
+
           raw = os.environ.get("KEYSTORE_BASE64", "")
           lines = [ln for ln in raw.splitlines() if not ln.strip().startswith("-----")]
-          cleaned = re.sub(r"[^A-Za-z0-9+/=_-]", "", "".join(lines))
-          cleaned = cleaned.replace("-", "+").replace("_", "/")
-          cleaned = cleaned.rstrip("=")
-          cleaned += "=" * (-len(cleaned) % 4)
-          data = base64.b64decode(cleaned)
+          cleaned_b64 = re.sub(r"[^A-Za-z0-9+/=_-]", "", "".join(lines))
+          cleaned_b64 = cleaned_b64.replace("-", "+").replace("_", "/").rstrip("=")
+          cleaned_b64 += "=" * (-len(cleaned_b64) % 4)
+          data = base64.b64decode(cleaned_b64)
           print(f"Decoded keystore size: {len(data)} bytes (header={data[:4].hex()})")
           if len(data) < 64:
               print("ERROR: Decoded keystore is too small to be a valid JKS/PKCS12 file.", file=sys.stderr)
               sys.exit(1)
-          with open(os.environ["OUT_PATH"], "wb") as f:
+
+          out_path = os.environ["OUT_PATH"]
+          with open(out_path, "wb") as f:
               f.write(data)
+
+          store_pass = clean_secret(os.environ.get("KEYSTORE_PASSWORD", ""))
+          key_alias = clean_secret(os.environ.get("KEY_ALIAS", ""))
+          key_pass = clean_secret(os.environ.get("KEY_PASSWORD", ""))
+
+          # Mask cleaned secrets before exporting to GITHUB_ENV
+          for secret_val in (store_pass, key_pass):
+              if secret_val:
+                  print(f"::add-mask::{secret_val}")
+
+          candidates = [store_pass, store_pass.strip('"').strip("'")]
+          matched_pass = None
+          last_err = ""
+          for cand in dict.fromkeys(candidates):
+              if not cand:
+                  continue
+              res = subprocess.run(
+                  ["keytool", "-list", "-keystore", out_path, "-storepass", cand, "-alias", key_alias],
+                  capture_output=True,
+                  text=True,
+              )
+              if res.returncode == 0:
+                  matched_pass = cand
+                  break
+              last_err = (res.stdout + "\n" + res.stderr).strip()
+
+          if not matched_pass:
+              print(f"Keystore verification failed (store_pass len={len(store_pass)}, alias len={len(key_alias)}): {last_err}", file=sys.stderr)
+              sys.exit(1)
+
+          matched_key_pass = key_pass.strip('"').strip("'") if matched_pass != store_pass else key_pass
+          if matched_key_pass:
+              print(f"::add-mask::{matched_key_pass}")
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write(f"KEYSTORE_PATH={out_path}\n")
+              env_file.write(f"KEYSTORE_PASSWORD={matched_pass}\n")
+              env_file.write(f"KEY_ALIAS={key_alias}\n")
+              env_file.write(f"KEY_PASSWORD={matched_key_pass}\n")
+          print("Keystore verified successfully with keytool.")
           PY
-            CLEAN_STORE_PASS=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '\r\n')
-            CLEAN_KEY_ALIAS=$(printf '%s' "$KEY_ALIAS" | tr -d '\r\n')
-            keytool -list -keystore "$OUT_PATH" -storepass "$CLEAN_STORE_PASS" -alias "$CLEAN_KEY_ALIAS"
-            echo "KEYSTORE_PATH=$OUT_PATH" >> "$GITHUB_ENV"
           fi
 
       - name: Resolve Release Version
@@ -80,10 +121,6 @@ jobs:
           ./gradlew testDebugUnitTest --no-daemon
 
       - name: Build Signed Split & Universal APKs
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           ./gradlew assembleRelease \
             -PsplitApks=true \
