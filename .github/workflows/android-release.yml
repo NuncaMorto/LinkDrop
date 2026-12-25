@@ -40,7 +40,7 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/linkdrop-release.jks"
+            printf '%s' "$KEYSTORE_BASE64" | grep -v '^-----' | tr -d '\r\n[:space:]' | base64 --decode > "${{ runner.temp }}/linkdrop-release.jks"
             echo "KEYSTORE_PATH=${{ runner.temp }}/linkdrop-release.jks" >> "$GITHUB_ENV"
           fi
 
