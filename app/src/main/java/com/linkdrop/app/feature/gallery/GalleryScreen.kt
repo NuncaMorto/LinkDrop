@@ -3,6 +3,7 @@ package com.linkdrop.app.feature.gallery
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
@@ -32,7 +35,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -44,17 +46,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.linkdrop.app.core.designsystem.ExpressiveConnectedToggleRow
+import com.linkdrop.app.core.designsystem.LinkDropTabTopBar
 import com.linkdrop.app.core.designsystem.MediaTypeBadge
 import com.linkdrop.app.core.designsystem.PlatformPill
 import com.linkdrop.app.core.designsystem.formatBytes
 import com.linkdrop.app.core.designsystem.formatDuration
 import com.linkdrop.app.core.designsystem.icon
+import com.linkdrop.app.core.designsystem.linkDropCardBorder
 import com.linkdrop.app.domain.model.DownloadRecord
 import com.linkdrop.app.domain.model.MediaType
 import com.linkdrop.app.domain.model.SocialPlatform
@@ -67,45 +74,34 @@ fun GalleryScreen(
     bottomContentPadding: PaddingValues
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            MediumFlexibleTopAppBar(
-                title = {
-                    Text(
-                        text = "Galeria",
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                },
-                subtitle = {
-                    val label = when (uiState.totalCount) {
-                        0 -> "Seus downloads aparecem aqui"
-                        1 -> "1 mídia salva"
-                        else -> "${uiState.totalCount} mídias salvas"
-                    }
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                },
+            val subtitle = when (uiState.totalCount) {
+                0 -> "Seus downloads aparecem aqui"
+                1 -> "1 mídia salva no aparelho"
+                else -> "${uiState.totalCount} mídias salvas no aparelho"
+            }
+            LinkDropTabTopBar(
+                title = "Galeria",
+                subtitle = subtitle,
                 scrollBehavior = scrollBehavior
             )
         }
     ) { innerPadding ->
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 164.dp),
+            columns = GridCells.Adaptive(minSize = 160.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = 8.dp,
+                top = 6.dp,
                 bottom = bottomContentPadding.calculateBottomPadding() + 24.dp
             ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -131,7 +127,8 @@ fun GalleryScreen(
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                         )
                     )
 
@@ -150,7 +147,9 @@ fun GalleryScreen(
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
                     ) {
                         MediaType.entries.forEach { type ->
                             FilterChip(
@@ -175,8 +174,9 @@ fun GalleryScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 24.dp),
+                            .padding(top = 18.dp),
                         shape = RoundedCornerShape(28.dp),
+                        border = linkDropCardBorder(alpha = 0.4f),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                         )
@@ -188,15 +188,24 @@ fun GalleryScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PhotoLibrary,
-                                contentDescription = null,
-                                modifier = Modifier.size(48.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PhotoLibrary,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(32.dp),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                             Text(
                                 text = if (uiState.totalCount == 0) "Nenhum download ainda" else "Nenhum item nesse filtro",
-                                style = MaterialTheme.typography.titleLarge
+                                style = MaterialTheme.typography.titleLarge,
+                                textAlign = TextAlign.Center
                             )
                             Text(
                                 text = if (uiState.totalCount == 0) {
@@ -205,7 +214,8 @@ fun GalleryScreen(
                                     "Limpe os filtros ou a busca para ver suas outras mídias."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -232,6 +242,7 @@ private fun GalleryItemCard(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
+        border = linkDropCardBorder(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
@@ -255,6 +266,19 @@ private fun GalleryItemCard(
                     contentDescription = record.fileName,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
+                )
+
+                // Subtle bottom scrim for crisp badge contrast over bright media
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.56f))
+                            )
+                        )
                 )
 
                 val badgeExtra = formatDuration(record.durationSeconds)?.let { "${record.mediaType.displayName} • $it" }

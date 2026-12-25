@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.linkdrop.app.core.designsystem.PlatformPill
+import com.linkdrop.app.core.designsystem.linkDropCardBorder
 import com.linkdrop.app.domain.model.ActiveDownload
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -63,6 +64,7 @@ fun ActiveDownloadsSection(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
+                border = if (item.isFailed) null else linkDropCardBorder(),
                 colors = CardDefaults.cardColors(
                     containerColor = if (item.isFailed) {
                         MaterialTheme.colorScheme.errorContainer

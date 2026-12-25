@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.linkdrop.app.core.designsystem.PlatformPill
+import com.linkdrop.app.core.designsystem.linkDropCardBorder
 import com.linkdrop.app.data.extractor.ParsedLink
 
 @Composable
@@ -37,6 +38,7 @@ fun ClipboardSuggestionBanner(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
+        border = linkDropCardBorder(alpha = 0.35f),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer
         )

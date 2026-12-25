@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
 
             LinkDropTheme(
                 themeMode = prefs.themeMode,
-                dynamicColor = prefs.dynamicColor
+                colorPalette = prefs.colorPalette
             ) {
                 LinkDropAppRoot(
                     incomingSharedText = sharedText,

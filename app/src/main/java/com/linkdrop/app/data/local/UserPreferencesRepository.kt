@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.linkdrop.app.BuildConfig
+import com.linkdrop.app.domain.model.AppColorPalette
 import com.linkdrop.app.domain.model.AppThemeMode
 import com.linkdrop.app.domain.model.GifExportMode
 import com.linkdrop.app.domain.model.PreferredVideoQuality
@@ -24,7 +25,7 @@ data class UserPreferences(
     val gifExportMode: GifExportMode = GifExportMode.ASK,
     val preferredVideoQuality: PreferredVideoQuality = PreferredVideoQuality.BEST,
     val autoDetectClipboard: Boolean = true,
-    val dynamicColor: Boolean = true,
+    val colorPalette: AppColorPalette = AppColorPalette.SYSTEM,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val autoCheckUpdates: Boolean = true,
     val githubRepoOwner: String = BuildConfig.GITHUB_OWNER,
@@ -40,7 +41,8 @@ class UserPreferencesRepository @Inject constructor(
         val GIF_MODE = stringPreferencesKey("gif_export_mode")
         val VIDEO_QUALITY = stringPreferencesKey("preferred_video_quality")
         val AUTO_CLIPBOARD = booleanPreferencesKey("auto_detect_clipboard")
-        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val DYNAMIC_COLOR_LEGACY = booleanPreferencesKey("dynamic_color")
+        val COLOR_PALETTE = stringPreferencesKey("color_palette")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val GITHUB_OWNER = stringPreferencesKey("github_repo_owner")
@@ -49,6 +51,14 @@ class UserPreferencesRepository @Inject constructor(
     }
 
     val preferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
+        val resolvedPalette = prefs[Keys.COLOR_PALETTE]?.let {
+            runCatching { AppColorPalette.valueOf(it) }.getOrNull()
+        } ?: if (prefs[Keys.DYNAMIC_COLOR_LEGACY] == false) {
+            AppColorPalette.INDIGO
+        } else {
+            AppColorPalette.SYSTEM
+        }
+
         UserPreferences(
             gifExportMode = prefs[Keys.GIF_MODE]?.let {
                 runCatching { GifExportMode.valueOf(it) }.getOrNull()
@@ -57,7 +67,7 @@ class UserPreferencesRepository @Inject constructor(
                 runCatching { PreferredVideoQuality.valueOf(it) }.getOrNull()
             } ?: PreferredVideoQuality.BEST,
             autoDetectClipboard = prefs[Keys.AUTO_CLIPBOARD] ?: true,
-            dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
+            colorPalette = resolvedPalette,
             themeMode = prefs[Keys.THEME_MODE]?.let {
                 runCatching { AppThemeMode.valueOf(it) }.getOrNull()
             } ?: AppThemeMode.SYSTEM,
@@ -80,8 +90,11 @@ class UserPreferencesRepository @Inject constructor(
         context.dataStore.edit { it[Keys.AUTO_CLIPBOARD] = enabled }
     }
 
-    suspend fun setDynamicColor(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
+    suspend fun setColorPalette(palette: AppColorPalette) {
+        context.dataStore.edit {
+            it[Keys.COLOR_PALETTE] = palette.name
+            it[Keys.DYNAMIC_COLOR_LEGACY] = (palette == AppColorPalette.SYSTEM)
+        }
     }
 
     suspend fun setThemeMode(mode: AppThemeMode) {

@@ -43,7 +43,7 @@ android {
         buildConfigField("String", "GITHUB_REPO", "\"LinkDrop\"")
 
         ndk {
-            // Galaxy S23 Ultra = arm64-v8a; local Android emulator = x86_64
+            // Modern Android phones (e.g. Galaxy A36, S23 Ultra) = arm64-v8a; local Android emulator = x86_64
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }

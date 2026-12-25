@@ -6,13 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.linkdrop.app.core.network.SessionCookieStore
 import com.linkdrop.app.core.network.SessionStatus
 import com.linkdrop.app.data.extractor.YtDlpExtractor
-import com.linkdrop.app.data.local.SecureTokenStore
 import com.linkdrop.app.data.local.UserPreferences
 import com.linkdrop.app.data.local.UserPreferencesRepository
 import com.linkdrop.app.data.updater.ApkDownloadState
 import com.linkdrop.app.data.updater.AppReleaseInfo
 import com.linkdrop.app.data.updater.AppUpdateRepository
 import com.linkdrop.app.data.updater.UpdateCheckResult
+import com.linkdrop.app.domain.model.AppColorPalette
 import com.linkdrop.app.domain.model.AppThemeMode
 import com.linkdrop.app.domain.model.GifExportMode
 import com.linkdrop.app.domain.model.PreferredVideoQuality
@@ -36,14 +36,12 @@ data class SettingsUiState(
     val availableRelease: AppReleaseInfo? = null,
     val apkDownloadProgress: Float? = null,
     val readyApkUri: Uri? = null,
-    val appUpdateMessage: String? = null,
-    val tokenInput: String = ""
+    val appUpdateMessage: String? = null
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val preferencesRepository: UserPreferencesRepository,
-    private val secureTokenStore: SecureTokenStore,
     private val sessionCookieStore: SessionCookieStore,
     private val ytDlpExtractor: YtDlpExtractor,
     val appUpdateRepository: AppUpdateRepository
@@ -53,8 +51,6 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferences())
 
     val sessionStatus: StateFlow<SessionStatus> = sessionCookieStore.status
-
-    val hasGithubToken: StateFlow<Boolean> = secureTokenStore.hasGithubToken
 
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
@@ -78,8 +74,8 @@ class SettingsViewModel @Inject constructor(
         preferencesRepository.setAutoDetectClipboard(enabled)
     }
 
-    fun setDynamicColor(enabled: Boolean) = viewModelScope.launch {
-        preferencesRepository.setDynamicColor(enabled)
+    fun setColorPalette(palette: AppColorPalette) = viewModelScope.launch {
+        preferencesRepository.setColorPalette(palette)
     }
 
     fun setThemeMode(mode: AppThemeMode) = viewModelScope.launch {
@@ -88,32 +84,6 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoCheckUpdates(enabled: Boolean) = viewModelScope.launch {
         preferencesRepository.setAutoCheckUpdates(enabled)
-    }
-
-    fun onTokenInputChange(value: String) {
-        _uiState.update { it.copy(tokenInput = value) }
-    }
-
-    fun saveGithubToken() {
-        val token = _uiState.value.tokenInput.trim()
-        if (token.isNotBlank()) {
-            val saved = secureTokenStore.saveGithubToken(token)
-            _uiState.update {
-                it.copy(
-                    tokenInput = if (saved) "" else it.tokenInput,
-                    appUpdateMessage = if (saved) {
-                        "Token criptografado com segurança no Android Keystore."
-                    } else {
-                        "Falha ao criptografar token no Android Keystore."
-                    }
-                )
-            }
-        }
-    }
-
-    fun clearGithubToken() {
-        secureTokenStore.clearGithubToken()
-        _uiState.update { it.copy(appUpdateMessage = "Token removido.") }
     }
 
     fun disconnectPlatform(platform: SocialPlatform) {
@@ -159,11 +129,6 @@ class SettingsViewModel @Inject constructor(
                         appUpdateResult = result,
                         availableRelease = null,
                         appUpdateMessage = if (silent) null else "Você já está na versão mais recente (v${result.currentVersion})."
-                    )
-                    is UpdateCheckResult.AuthRequired -> it.copy(
-                        isCheckingAppUpdate = false,
-                        appUpdateResult = result,
-                        appUpdateMessage = if (silent) null else result.message
                     )
                     is UpdateCheckResult.Error -> it.copy(
                         isCheckingAppUpdate = false,

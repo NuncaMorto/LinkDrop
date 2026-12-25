@@ -4,10 +4,29 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Soft subtle drop-shadow for optical depth -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,28 C56.2,28 58,29.8 58,32 L58,56.3 L66.2,48.1 C67.8,46.5 70.3,46.5 71.9,48.1 C73.4,49.7 73.4,52.2 71.9,53.8 L56.8,68.8 C55.3,70.4 52.7,70.4 51.2,68.8 L36.1,53.8 C34.6,52.2 34.6,49.7 36.1,48.1 C37.7,46.5 40.2,46.5 41.8,48.1 L50,56.3 L50,32 C50,29.8 51.8,28 54,28 Z" />
+        android:pathData="M54,39 L54,60 M43,51.5 L54,62.5 L65,51.5"
+        android:strokeAlpha="0.22"
+        android:strokeColor="#1E1B4B"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6.4" />
+
+    <!-- Centered download arrow (strictly inside 66dp adaptive safe zone) -->
     <path
-        android:fillColor="#E0E7FF"
-        android:pathData="M34,74 L74,74 C76.2,74 78,75.8 78,78 C78,80.2 76.2,82 74,82 L34,82 C31.8,82 30,80.2 30,78 C30,75.8 31.8,74 34,74 Z" />
+        android:pathData="M54,37 L54,58 M43,49.5 L54,60.5 L65,49.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6.4" />
+
+    <!-- Sleek rounded drop cradle tray -->
+    <path
+        android:pathData="M39.5,66.5 L39.5,68.8 Q39.5,72 42.7,72 L65.3,72 Q68.5,72 68.5,68.8 L68.5,66.5"
+        android:strokeColor="#DDD6FE"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5.8" />
 </vector>

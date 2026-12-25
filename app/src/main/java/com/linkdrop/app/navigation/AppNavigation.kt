@@ -1,11 +1,38 @@
 package com.linkdrop.app.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -15,8 +42,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,9 +55,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -67,13 +100,64 @@ data class ViewerRoute(val recordId: Long)
 data class LoginRoute(val platformName: String, val retryHomeOnSuccess: Boolean = false)
 
 private enum class TopTab(
+    val index: Int,
     val route: Any,
     val label: String,
     val icon: ImageVector
 ) {
-    HOME(HomeRoute, "Baixar", Icons.Rounded.DownloadForOffline),
-    GALLERY(GalleryRoute, "Galeria", Icons.Rounded.PhotoLibrary),
-    SETTINGS(SettingsRoute, "Ajustes", Icons.Rounded.Settings)
+    HOME(0, HomeRoute, "Baixar", Icons.Rounded.DownloadForOffline),
+    GALLERY(1, GalleryRoute, "Galeria", Icons.Rounded.PhotoLibrary),
+    SETTINGS(2, SettingsRoute, "Ajustes", Icons.Rounded.Settings)
+}
+
+private fun NavDestination?.topTabIndex(): Int? = when {
+    this == null -> null
+    hasRoute<HomeRoute>() -> TopTab.HOME.index
+    hasRoute<GalleryRoute>() -> TopTab.GALLERY.index
+    hasRoute<SettingsRoute>() -> TopTab.SETTINGS.index
+    else -> null
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabEnterTransition(): EnterTransition {
+    val from = initialState.destination.topTabIndex()
+    val to = targetState.destination.topTabIndex()
+    if (from != null && to != null && from != to) {
+        val forward = to > from
+        return slideInHorizontally(
+            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+            initialOffsetX = { width ->
+                val offset = (width * 0.14f).toInt()
+                if (forward) offset else -offset
+            }
+        ) + fadeIn(
+            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+        ) + scaleIn(
+            initialScale = 0.97f,
+            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
+        )
+    }
+    return fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing))
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabExitTransition(): ExitTransition {
+    val from = initialState.destination.topTabIndex()
+    val to = targetState.destination.topTabIndex()
+    if (from != null && to != null && from != to) {
+        val forward = to > from
+        return slideOutHorizontally(
+            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+            targetOffsetX = { width ->
+                val offset = (width * 0.10f).toInt()
+                if (forward) -offset else offset
+            }
+        ) + fadeOut(
+            animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing)
+        ) + scaleOut(
+            targetScale = 0.98f,
+            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+        )
+    }
+    return fadeOut(animationSpec = tween(170, easing = FastOutSlowInEasing))
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -121,7 +205,7 @@ fun LinkDropAppRoot(
     val isSettings = currentDestination?.hasRoute<SettingsRoute>() == true
     val showBottomToolbar = isHome || isGallery || isSettings
 
-    val bottomPadding = PaddingValues(bottom = if (showBottomToolbar) 92.dp else 0.dp)
+    val bottomPadding = PaddingValues(bottom = if (showBottomToolbar) 94.dp else 0.dp)
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -133,7 +217,12 @@ fun LinkDropAppRoot(
                 startDestination = HomeRoute,
                 modifier = Modifier.fillMaxSize()
             ) {
-                composable<HomeRoute> {
+                composable<HomeRoute>(
+                    enterTransition = { tabEnterTransition() },
+                    exitTransition = { tabExitTransition() },
+                    popEnterTransition = { tabEnterTransition() },
+                    popExitTransition = { tabExitTransition() }
+                ) {
                     HomeScreen(
                         viewModel = homeViewModel,
                         onOpenLogin = { platform ->
@@ -144,14 +233,24 @@ fun LinkDropAppRoot(
                         bottomContentPadding = bottomPadding
                     )
                 }
-                composable<GalleryRoute> {
+                composable<GalleryRoute>(
+                    enterTransition = { tabEnterTransition() },
+                    exitTransition = { tabExitTransition() },
+                    popEnterTransition = { tabEnterTransition() },
+                    popExitTransition = { tabExitTransition() }
+                ) {
                     GalleryScreen(
                         viewModel = galleryViewModel,
                         onOpenViewer = { id -> navController.navigate(ViewerRoute(id)) },
                         bottomContentPadding = bottomPadding
                     )
                 }
-                composable<SettingsRoute> {
+                composable<SettingsRoute>(
+                    enterTransition = { tabEnterTransition() },
+                    exitTransition = { tabExitTransition() },
+                    popEnterTransition = { tabEnterTransition() },
+                    popExitTransition = { tabExitTransition() }
+                ) {
                     SettingsScreen(
                         viewModel = settingsViewModel,
                         onOpenLogin = { platform ->
@@ -162,14 +261,38 @@ fun LinkDropAppRoot(
                         bottomContentPadding = bottomPadding
                     )
                 }
-                composable<ViewerRoute> { entry ->
+                composable<ViewerRoute>(
+                    enterTransition = {
+                        fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                            scaleIn(initialScale = 0.92f, animationSpec = tween(260, easing = FastOutSlowInEasing))
+                    },
+                    exitTransition = {
+                        fadeOut(tween(180)) + scaleOut(targetScale = 0.95f, animationSpec = tween(200))
+                    },
+                    popEnterTransition = { fadeIn(tween(220)) },
+                    popExitTransition = {
+                        fadeOut(tween(190, easing = FastOutSlowInEasing)) +
+                            scaleOut(targetScale = 0.93f, animationSpec = tween(210, easing = FastOutSlowInEasing))
+                    }
+                ) { entry ->
                     val args = entry.toRoute<ViewerRoute>()
                     MediaViewerScreen(
                         recordId = args.recordId,
                         onBack = { navController.popBackStack() }
                     )
                 }
-                composable<LoginRoute> { entry ->
+                composable<LoginRoute>(
+                    enterTransition = {
+                        slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 6 } +
+                            fadeIn(tween(220))
+                    },
+                    exitTransition = { fadeOut(tween(180)) },
+                    popEnterTransition = { fadeIn(tween(200)) },
+                    popExitTransition = {
+                        slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { it / 6 } +
+                            fadeOut(tween(180))
+                    }
+                ) { entry ->
                     val args = entry.toRoute<LoginRoute>()
                     val platform = runCatching { SocialPlatform.valueOf(args.platformName) }
                         .getOrDefault(SocialPlatform.INSTAGRAM)
@@ -186,48 +309,49 @@ fun LinkDropAppRoot(
                 }
             }
 
-            // Floating M3 Expressive Navigation Toolbar
-            if (showBottomToolbar) {
+            // Floating M3 Expressive Navigation Toolbar with animated active pill
+            AnimatedVisibility(
+                visible = showBottomToolbar,
+                enter = fadeIn(tween(200)) + slideInVertically(tween(240)) { it / 2 },
+                exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { it / 2 },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = 14.dp)
+            ) {
                 Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(bottom = 14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
                     HorizontalFloatingToolbar(
                         expanded = true,
                         colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
                         content = {
-                            TopTab.entries.forEach { tab ->
-                                val selected = when (tab) {
-                                    TopTab.HOME -> isHome
-                                    TopTab.GALLERY -> isGallery
-                                    TopTab.SETTINGS -> isSettings
-                                }
-                                IconButton(
-                                    onClick = {
-                                        navController.navigate(tab.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    },
-                                    colors = if (selected) {
-                                        IconButtonDefaults.filledIconButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary
-                                        )
-                                    } else {
-                                        IconButtonDefaults.iconButtonColors()
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TopTab.entries.forEach { tab ->
+                                    val selected = when (tab) {
+                                        TopTab.HOME -> isHome
+                                        TopTab.GALLERY -> isGallery
+                                        TopTab.SETTINGS -> isSettings
                                     }
-                                ) {
-                                    Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = tab.label
+                                    ExpressiveFloatingNavTab(
+                                        tab = tab,
+                                        selected = selected,
+                                        onClick = {
+                                            if (!selected) {
+                                                navController.navigate(tab.route) {
+                                                    popUpTo(navController.graph.findStartDestination().id) {
+                                                        saveState = true
+                                                    }
+                                                    launchSingleTop = true
+                                                    restoreState = true
+                                                }
+                                            }
+                                        }
                                     )
                                 }
                             }
@@ -247,7 +371,7 @@ fun LinkDropAppRoot(
             text = {
                 Text(
                     pendingRelease.changelog.takeIf { it.isNotBlank() }?.take(280)
-                        ?: "Uma nova versão do LinkDrop foi publicada no seu repositório GitHub."
+                        ?: "Uma nova versão do LinkDrop foi publicada no GitHub."
                 )
             },
             confirmButton = {
@@ -269,5 +393,78 @@ fun LinkDropAppRoot(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun ExpressiveFloatingNavTab(
+    tab: TopTab,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        label = "navTabBg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        },
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        label = "navTabFg"
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = Modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 44.dp)
+            .clip(CircleShape)
+            .semantics {
+                role = Role.Tab
+                this.selected = selected
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium
+                )
+            )
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = if (selected) 16.dp else 12.dp,
+                vertical = 10.dp
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = tab.icon,
+                contentDescription = tab.label,
+                modifier = Modifier.size(22.dp)
+            )
+            AnimatedVisibility(
+                visible = selected,
+                enter = fadeIn(tween(180)) + expandHorizontally(tween(220, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(120)) + shrinkHorizontally(tween(180, easing = FastOutSlowInEasing))
+            ) {
+                Text(
+                    text = tab.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1
+                )
+            }
+        }
     }
 }

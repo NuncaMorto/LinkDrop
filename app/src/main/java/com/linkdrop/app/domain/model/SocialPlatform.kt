@@ -33,3 +33,19 @@ enum class AppThemeMode(val displayName: String) {
     LIGHT("Claro"),
     DARK("Escuro")
 }
+
+enum class AppColorPalette(
+    val displayName: String,
+    val subtitle: String,
+    val isDynamic: Boolean = false
+) {
+    SYSTEM("Sistema", "Cores do aparelho", isDynamic = true),
+    INDIGO("Índigo", "Elétrico & violeta"),
+    OCEAN("Oceano", "Safira & ciano"),
+    EMERALD("Esmeralda", "Verde & menta"),
+    SUNSET("Pôr do Sol", "Terracota & âmbar"),
+    BERRY("Framboesa", "Magenta & ameixa"),
+    LAVENDER("Lavanda", "Roxo suave"),
+    CRIMSON("Carmesim", "Rubi & bronze"),
+    MONOCHROME("Grafite", "AMOLED neutro")
+}

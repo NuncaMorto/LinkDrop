@@ -7,7 +7,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.linkdrop.app.BuildConfig
-import com.linkdrop.app.data.local.SecureTokenStore
 import com.linkdrop.app.data.local.UserPreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +36,6 @@ data class AppReleaseInfo(
     val changelog: String,
     val assetId: Long,
     val assetName: String,
-    val assetApiUrl: String,
     val assetBrowserUrl: String,
     val assetSizeBytes: Long,
     val isNewerThanCurrent: Boolean
@@ -46,7 +44,6 @@ data class AppReleaseInfo(
 sealed interface UpdateCheckResult {
     data class UpdateAvailable(val release: AppReleaseInfo) : UpdateCheckResult
     data class UpToDate(val currentVersion: String) : UpdateCheckResult
-    data class AuthRequired(val message: String) : UpdateCheckResult
     data class Error(val message: String) : UpdateCheckResult
 }
 
@@ -61,8 +58,7 @@ class AppUpdateRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val okHttpClient: OkHttpClient,
     private val json: Json,
-    private val preferencesRepository: UserPreferencesRepository,
-    private val secureTokenStore: SecureTokenStore
+    private val preferencesRepository: UserPreferencesRepository
 ) {
     internal var githubApiBaseUrl: String = "https://api.github.com"
 
@@ -72,17 +68,15 @@ class AppUpdateRepository @Inject constructor(
         val prefs = preferencesRepository.preferences.first()
         val owner = prefs.githubRepoOwner.ifBlank { BuildConfig.GITHUB_OWNER }
         val repo = prefs.githubRepoName.ifBlank { BuildConfig.GITHUB_REPO }
-        val token = secureTokenStore.getGithubToken()
 
-        val requestBuilder = Request.Builder()
+        val request = Request.Builder()
             .url("${githubApiBaseUrl.trimEnd('/')}/repos/$owner/$repo/releases/latest")
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
-        if (token.isNotBlank()) {
-            requestBuilder.header("Authorization", "Bearer $token")
-        }
+            .header("User-Agent", "LinkDrop-Android/${BuildConfig.VERSION_NAME}")
+            .build()
 
-        val response = runCatching { okHttpClient.newCall(requestBuilder.build()).execute() }
+        val response = runCatching { okHttpClient.newCall(request).execute() }
             .getOrElse { e ->
                 return@withContext UpdateCheckResult.Error(
                     "Sem conexão ao verificar atualizações: ${e.localizedMessage}"
@@ -92,13 +86,13 @@ class AppUpdateRepository @Inject constructor(
         response.use { resp ->
             preferencesRepository.setLastUpdateCheck(System.currentTimeMillis())
 
-            if (resp.code == 401 || resp.code == 403 || (resp.code == 404 && token.isBlank())) {
-                return@withContext UpdateCheckResult.AuthRequired(
-                    "Repositório privado ($owner/$repo). Adicione um GitHub Token (read-only) em Ajustes → Atualizações do App."
-                )
-            }
             if (resp.code == 404) {
                 return@withContext UpdateCheckResult.UpToDate(currentVersionName)
+            }
+            if (resp.code == 403 || resp.code == 429) {
+                return@withContext UpdateCheckResult.Error(
+                    "Limite temporário da API do GitHub atingido. Tente novamente em alguns minutos."
+                )
             }
             if (!resp.isSuccessful) {
                 return@withContext UpdateCheckResult.Error("GitHub retornou HTTP ${resp.code}.")
@@ -126,7 +120,6 @@ class AppUpdateRepository @Inject constructor(
                 changelog = changelog,
                 assetId = apkAsset.id,
                 assetName = apkAsset.name,
-                assetApiUrl = apkAsset.apiUrl,
                 assetBrowserUrl = apkAsset.browserUrl,
                 assetSizeBytes = apkAsset.size,
                 isNewerThanCurrent = isNewer
@@ -141,7 +134,6 @@ class AppUpdateRepository @Inject constructor(
     }
 
     fun downloadReleaseApk(release: AppReleaseInfo): Flow<ApkDownloadState> = flow {
-        val token = secureTokenStore.getGithubToken()
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
         updatesDir.listFiles()?.forEach { it.delete() }
 
@@ -154,12 +146,6 @@ class AppUpdateRepository @Inject constructor(
             return@flow
         }
 
-        // For private repos, GitHub requires downloading via the Asset API URL with Accept: application/octet-stream
-        val useApiUrl = token.isNotBlank() && release.assetApiUrl.isNotBlank()
-        val initialUrl = if (useApiUrl) release.assetApiUrl else release.assetBrowserUrl
-        val apiHost = githubApiBaseUrl.toHttpUrlOrNull()?.host
-
-        // Dedicated client so Authorization header is NEVER forwarded across hosts (e.g. to S3 signed URL)
         val downloadClient = okHttpClient.newBuilder()
             .followRedirects(false)
             .followSslRedirects(false)
@@ -168,9 +154,7 @@ class AppUpdateRepository @Inject constructor(
         try {
             val finalResp = executeWithSafeRedirects(
                 client = downloadClient,
-                startUrl = initialUrl,
-                token = if (useApiUrl) token else "",
-                allowedAuthHost = apiHost,
+                startUrl = release.assetBrowserUrl,
                 allowLoopbackHttp = githubApiBaseUrl.startsWith("http://localhost") ||
                     githubApiBaseUrl.startsWith("http://127.0.0.1")
             )
@@ -218,8 +202,6 @@ class AppUpdateRepository @Inject constructor(
     private fun executeWithSafeRedirects(
         client: OkHttpClient,
         startUrl: String,
-        token: String,
-        allowedAuthHost: String?,
         allowLoopbackHttp: Boolean,
         maxHops: Int = 5
     ): Response {
@@ -232,15 +214,13 @@ class AppUpdateRepository @Inject constructor(
                 throw IOException("Redirecionamento inseguro bloqueado (HTTPS obrigatório).")
             }
 
-            val reqBuilder = Request.Builder()
+            val req = Request.Builder()
                 .url(parsedUrl)
                 .header("Accept", "application/octet-stream")
-            // Attach Bearer token ONLY on hop 0 and ONLY when targeting the GitHub API host
-            if (hop == 0 && token.isNotBlank() && (allowedAuthHost == null || parsedUrl.host == allowedAuthHost)) {
-                reqBuilder.header("Authorization", "Bearer $token")
-            }
+                .header("User-Agent", "LinkDrop-Android/${BuildConfig.VERSION_NAME}")
+                .build()
 
-            val response = client.newCall(reqBuilder.build()).execute()
+            val response = client.newCall(req).execute()
             if (response.isRedirect) {
                 val location = response.header("Location")
                 response.close()
@@ -272,15 +252,14 @@ class AppUpdateRepository @Inject constructor(
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
-    private data class ParsedAsset(
+    internal data class ParsedAsset(
         val id: Long,
         val name: String,
-        val apiUrl: String,
         val browserUrl: String,
         val size: Long
     )
 
-    private fun pickBestApkAsset(assets: JsonArray?, deviceAbis: List<String>): ParsedAsset? {
+    internal fun pickBestApkAsset(assets: JsonArray?, deviceAbis: List<String>): ParsedAsset? {
         if (assets == null) return null
         val apks = assets.mapNotNull { elem ->
             val obj = elem as? JsonObject ?: return@mapNotNull null
@@ -289,7 +268,6 @@ class AppUpdateRepository @Inject constructor(
             ParsedAsset(
                 id = (obj["id"] as? JsonPrimitive)?.longOrNull ?: 0L,
                 name = name,
-                apiUrl = (obj["url"] as? JsonPrimitive)?.content.orEmpty(),
                 browserUrl = (obj["browser_download_url"] as? JsonPrimitive)?.content.orEmpty(),
                 size = (obj["size"] as? JsonPrimitive)?.longOrNull ?: 0L
             )

@@ -9,13 +9,14 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import com.linkdrop.app.domain.model.AppColorPalette
 import com.linkdrop.app.domain.model.AppThemeMode
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LinkDropTheme(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
-    dynamicColor: Boolean = true,
+    colorPalette: AppColorPalette = AppColorPalette.SYSTEM,
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {
@@ -25,12 +26,11 @@ fun LinkDropTheme(
     }
 
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        colorPalette == AppColorPalette.SYSTEM && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> ExpressiveDarkColorScheme
-        else -> ExpressiveLightColorScheme
+        else -> colorPalette.staticColorScheme(darkTheme)
     }
 
     MaterialExpressiveTheme(

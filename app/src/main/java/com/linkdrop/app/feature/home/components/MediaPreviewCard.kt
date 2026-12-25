@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +64,7 @@ import com.linkdrop.app.core.designsystem.MediaTypeBadge
 import com.linkdrop.app.core.designsystem.PlatformPill
 import com.linkdrop.app.core.designsystem.formatBytes
 import com.linkdrop.app.core.designsystem.formatDuration
+import com.linkdrop.app.core.designsystem.linkDropCardBorder
 import com.linkdrop.app.domain.model.ExtractedPost
 import com.linkdrop.app.domain.model.MediaType
 import com.linkdrop.app.domain.model.MediaVariant
@@ -96,6 +98,7 @@ fun MediaPreviewCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
+        border = linkDropCardBorder(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
@@ -184,6 +187,18 @@ fun MediaPreviewCard(
                             contentDescription = "Prévia da mídia ${page + 1}",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
+                                .align(Alignment.BottomCenter)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f))
+                                    )
+                                )
                         )
 
                         // Media Type + Duration badge
