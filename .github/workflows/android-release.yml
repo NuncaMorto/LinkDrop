@@ -26,13 +26,11 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK (API 37.1)
-        uses: android-actions/setup-android@v3
-
       - name: Install Android 37.1 platform & build-tools
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0" "platform-tools"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -55,7 +53,9 @@ jobs:
           echo "APP_VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
 
       - name: Run Unit Tests
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testDebugUnitTest --no-daemon
 
       - name: Build Signed Split & Universal APKs
         env:
