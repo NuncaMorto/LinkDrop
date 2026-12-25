@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -40,6 +40,7 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           OUT_PATH: ${{ runner.temp }}/linkdrop-release.jks
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
@@ -59,7 +60,9 @@ jobs:
           with open(os.environ["OUT_PATH"], "wb") as f:
               f.write(data)
           PY
-            keytool -list -keystore "$OUT_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+            CLEAN_STORE_PASS=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '\r\n')
+            CLEAN_KEY_ALIAS=$(printf '%s' "$KEY_ALIAS" | tr -d '\r\n')
+            keytool -list -keystore "$OUT_PATH" -storepass "$CLEAN_STORE_PASS" -alias "$CLEAN_KEY_ALIAS"
             echo "KEYSTORE_PATH=$OUT_PATH" >> "$GITHUB_ENV"
           fi
 

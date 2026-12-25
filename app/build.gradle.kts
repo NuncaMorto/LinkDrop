@@ -13,14 +13,14 @@ val appVersionName = (project.findProperty("versionName") as? String)?.takeIf { 
     ?: System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() }
     ?: "1.0.0"
 
-val keystorePath = (project.findProperty("keystorePath") as? String)
-    ?: System.getenv("KEYSTORE_PATH")
-val keystorePassword = (project.findProperty("keystorePassword") as? String)
-    ?: System.getenv("KEYSTORE_PASSWORD")
-val releaseKeyAlias = (project.findProperty("keyAlias") as? String)
-    ?: System.getenv("KEY_ALIAS")
-val releaseKeyPassword = (project.findProperty("keyPassword") as? String)
-    ?: System.getenv("KEY_PASSWORD")
+val keystorePath = ((project.findProperty("keystorePath") as? String)
+    ?: System.getenv("KEYSTORE_PATH"))?.trim()
+val keystorePassword = ((project.findProperty("keystorePassword") as? String)
+    ?: System.getenv("KEYSTORE_PASSWORD"))?.trim()
+val releaseKeyAlias = ((project.findProperty("keyAlias") as? String)
+    ?: System.getenv("KEY_ALIAS"))?.trim()
+val releaseKeyPassword = ((project.findProperty("keyPassword") as? String)
+    ?: System.getenv("KEY_PASSWORD"))?.trim()
 
 android {
     namespace = "com.linkdrop.app"
