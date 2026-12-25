@@ -38,10 +38,29 @@ jobs:
       - name: Decode Release Keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          OUT_PATH: ${{ runner.temp }}/linkdrop-release.jks
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | grep -v '^-----' | tr -d '\r\n[:space:]' | base64 --decode > "${{ runner.temp }}/linkdrop-release.jks"
-            echo "KEYSTORE_PATH=${{ runner.temp }}/linkdrop-release.jks" >> "$GITHUB_ENV"
+            python3 - <<'PY'
+          import base64, os, re, sys
+          raw = os.environ.get("KEYSTORE_BASE64", "")
+          lines = [ln for ln in raw.splitlines() if not ln.strip().startswith("-----")]
+          cleaned = re.sub(r"[^A-Za-z0-9+/=_-]", "", "".join(lines))
+          cleaned = cleaned.replace("-", "+").replace("_", "/")
+          cleaned = cleaned.rstrip("=")
+          cleaned += "=" * (-len(cleaned) % 4)
+          data = base64.b64decode(cleaned)
+          print(f"Decoded keystore size: {len(data)} bytes (header={data[:4].hex()})")
+          if len(data) < 64:
+              print("ERROR: Decoded keystore is too small to be a valid JKS/PKCS12 file.", file=sys.stderr)
+              sys.exit(1)
+          with open(os.environ["OUT_PATH"], "wb") as f:
+              f.write(data)
+          PY
+            keytool -list -keystore "$OUT_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+            echo "KEYSTORE_PATH=$OUT_PATH" >> "$GITHUB_ENV"
           fi
 
       - name: Resolve Release Version
